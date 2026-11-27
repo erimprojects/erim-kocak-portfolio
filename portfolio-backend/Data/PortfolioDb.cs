@@ -14,7 +14,7 @@ public class PortfolioDb : IdentityDbContext<User> // <User> zegt welke gebruike
     protected override void OnModelCreating(ModelBuilder modelBuilder)// hier stel je in hoe de tabellen eruit zien.
     { // protected deze methode kan alleen in deze klasse en afgeleide klassen worden aangeroepen.
         base.OnModelCreating(modelBuilder); // dit is nodig voor identity, anders werkt het niet.
-    }
+    } // bij het erfen van identityDbcontext krijg je tabellen bij en hier zorgt deze code voor dat het allemaal werkt.
 
 
 

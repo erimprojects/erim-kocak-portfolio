@@ -17,7 +17,7 @@ Backend voor mijn portfoliosite. De API ondersteunt CRUD voor **projecten** en *
 ## Codestructuur
 
 ```
-portfolio-back_end/
+erim-kocak-portfolio/
 ├── portfolio-backend.slnx       Solution (API + testproject)
 ├── portfolio-backend/           De API
 │   ├── Auth/                    Rolnamen (Roles) en policynamen (Policies)
@@ -51,7 +51,7 @@ Repository ophalen:
 
 ```bash
 git clone <repo-url>
-cd portfolio-back_end
+cd erim-kocak-portfolio
 ```
 
 ## 2. Gebruikte NuGet-packages
@@ -233,7 +233,7 @@ WHERE u.NormalizedEmail = 'GAST@PORTFOLIO.LOCAL'
 
 ## 9. Tests uitvoeren
 
-Vanuit de repo-map (`portfolio-back_end`):
+Vanuit de repo-map (`erim-kocak-portfolio`):
 
 ```bash
 dotnet test

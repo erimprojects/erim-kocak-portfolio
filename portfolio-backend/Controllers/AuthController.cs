@@ -48,9 +48,8 @@ public class AuthController : ControllerBase
         {
             return Unauthorized(); // 401 verkeerde email of wachtwoord.
         }
+
         return Ok(); // hier krijg je 200 en de cookie
-
-
     }
 
 }
