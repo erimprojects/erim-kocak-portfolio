@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using portfolio_backend.Auth;
 using portfolio_backend.Dtos;
 using portfolio_backend.Models;
+using Microsoft.AspNetCore.Authorization;
 
 namespace portfolio_backend.Controllers;
 
@@ -50,6 +51,25 @@ public class AuthController : ControllerBase
         }
 
         return Ok(); // hier krijg je 200 en de cookie
+    }
+
+    [HttpGet("me")]
+    [Authorize]
+    public async Task<IActionResult> Me() // Iactionresult omdat we hier http response terug geven zonder te zeggen wat.
+    {
+        var user = await _userManager.GetUserAsync(User); // hier hoofdletter omdat we ingelogde gebruiker willen.
+        if(user is null)
+            return Unauthorized();  // als cookie niet bij gebruiker meer hoort.
+        
+        var roles = await _userManager.GetRolesAsync(user); // hier gaat het oom het ophalen van rol van een gebruiker.
+        return Ok(new {email= user.Email, roles}); // hier krijg je json + 200 code mogelijk gemaakt door iactionresult.
+    }
+
+    [HttpPost("Logout")]
+    public async Task<IActionResult> Logout()
+    {
+        await _signInManager.SignOutAsync();
+        return NoContent();
     }
 
 }

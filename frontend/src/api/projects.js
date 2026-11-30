@@ -1,4 +1,4 @@
-import { apiRequest } from "./client";
+import { apiRequest } from "./client.js";
 
 //get alle projecten
 export const getProjects = signal => apiRequest("/projects", { signal });// signal stopverzoek voor het afbreken lijkt op cancellationtoken.

@@ -1,0 +1,61 @@
+import { createContext, useContext, useEffect, useState } from "react";
+// * as authApi = alle exports van auth.js samen onder één naam: authApi.login, authApi.getMe, ...
+import * as authApi from "../api/auth.js";
+
+// als eerst maak in een gedeelde opslagplek 
+const AuthContext = createContext(null);
+
+// De provider bewaart de gebruiker en deelt hem met alles wat er binnen staat.
+// { children } alles wat tussen autprovider staat in app.jsx
+export function AuthProvider({ children }){
+    const [user, setUser] = useState(null); // user word bij begin gelijk genullt zodat die met niks begint dus niet ingelogd.
+    const [checking, setChecking] = useState(true); // bezig met controlleren bij het opstarten.
+
+    // api vraagt wie ingelogd is, cookie gaat automatisch mee.
+    async function refreshUser(){
+        try{
+            const me = await authApi.getMe(); // 200 ingelogd, email en rol.
+            setUser(me);
+        } catch{
+            setUser(null); // 401 niemand ingelogd.
+        }
+    }
+    // Bij het opstarten (ook na verversen): aanmeldstatus ophalen
+  useEffect(() => {
+    refreshUser().finally(() => setChecking(false));   // finally = altijd, gelukt of niet
+  }, []);
+
+  // Inloggen: eerst de API (zet de cookie), dan opnieuw ophalen wie we zijn
+  async function login(gegevens) {
+    await authApi.login(gegevens);
+    await refreshUser();
+  }
+
+  // Registreren: account maken (de pagina logt daarna zelf in)
+  async function register(gegevens) {
+    await authApi.register(gegevens);
+  }
+
+  // Uitloggen: API wist de cookie, en wij vergeten de gebruiker
+  async function logout() {
+    await authApi.logout();
+    setUser(null);
+  }
+
+  // Mag deze gebruiker beheren? Alleen bij rol Editor of Admin.
+  // user?.roles → veilig als user null is;  ?? false → dan false
+  const canEdit = user?.roles.some(rol => rol === "Editor" || rol === "Admin") ?? false; // some method net als .map, deze methode geeft true als minstens 1 klopt dus editor of admin.
+
+  // 3. Alles delen met de rest van de app
+  return (
+    <AuthContext.Provider value={{ user, checking, canEdit, login, register, logout }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+// Een korte manier om de context te lezen in elk component: const { user } = useAuth();
+export function useAuth() {
+  return useContext(AuthContext);
+
+}
