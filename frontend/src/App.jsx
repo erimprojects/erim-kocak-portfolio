@@ -26,8 +26,8 @@ export default function App(){
       <h1>Erim Kocak</h1>
       {/* aria-label: schermlezers lezen "Hoofdmenu" voor */}
       <nav aria-label="Hoofdmenu">
-        <Link to="/">Wie ben ik</Link> |{" "}
-        <Link to="/projects">Projecten</Link> |{" "}
+        <Link to="/">Wie ben ik</Link>
+        <Link to="/projects">Projecten</Link>
         <Link to="/blogposts">Blogposts</Link>
       </nav>
 
@@ -42,7 +42,7 @@ export default function App(){
         ) : (
           // Niet ingelogd: links naar de formulieren
           <p>
-            <Link to="/login">Inloggen</Link> |{" "}
+            <Link to="/login">Inloggen</Link>
             <Link to="/register">Registreren</Link>
           </p>
         )

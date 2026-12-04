@@ -1,38 +1,73 @@
-# Portfolio Backend
+# Erim Kocak – Portfolio (API + React)
 
-Backend voor mijn portfoliosite. De API ondersteunt CRUD voor **projecten** en **blogposts**, beveiligd met **ASP.NET Core Identity** (registratie, cookie-login en rollen) en getest met **xUnit**.
+Full-stack portfolio: een **ASP.NET Core Web API** met SQL Server en Identity, en een **React-frontend** (Vite) in dezelfde repository.
+Bezoekers bekijken projecten en blogposts. Een **Editor** of **Admin** kan ze vanuit React toevoegen, wijzigen en verwijderen.
 
-**Student:** Erim Kocak · klas 3
+**Student:** Erim Kocak · klas 3 · studentnummer 25097385
 
 ## Technische gegevens
 
-- **.NET-versie:** .NET 10
-- **API-stijl:** ASP.NET Core Web API met controllers
-- **Database:** SQL Server 2022 (in Docker), met Entity Framework Core
-- **Authenticatie:** ASP.NET Core Identity met authenticatiecookie
-- **Autorisatie:** rollen `Gast`, `Editor`, `Admin` en policy `KanSchrijven`
-- **Swagger UI:** Swashbuckle.AspNetCore
-- **Tests:** xUnit + WebApplicationFactory (integratietests via HTTP), SQLite in-memory als testdatabase
+| Onderdeel | Keuze |
+|---|---|
+| Backend | .NET 10, ASP.NET Core Web API met controllers |
+| Database | SQL Server 2022 (Docker) met Entity Framework Core en migraties |
+| Authenticatie | ASP.NET Core Identity met authenticatiecookie |
+| Autorisatie | rollen `Gast`, `Editor`, `Admin` en policy `KanSchrijven` (Editor of Admin) |
+| API-documentatie | Swagger UI (Swashbuckle) |
+| Backend-tests | xUnit + WebApplicationFactory, SQLite in-memory |
+| Frontend | React 19 met Vite (JavaScript) |
+| Routing | React Router |
+| Koppeling lokaal | Vite-proxy: `/api` → `http://localhost:5048` |
+| Codecontrole frontend | ESLint (`npm run lint`) |
+
+## Hoe werken frontend, API en database samen?
+
+```
+ Browser                      Vite dev-server (:5173)        ASP.NET Core API (:5048)          SQL Server (Docker, :1433)
+ ───────                      ───────────────────────        ────────────────────────          ──────────────────────────
+ React-component ──fetch /api/...──▶  proxy stuurt door ──▶  Authentication (leest cookie)
+ (via src/api/*.js,                                          Authorization  (controleert rol)
+  credentials: "include")                                    Controller → Service → DbContext ──▶ Projects, Blogposts,
+                  ◀──────────────── JSON + statuscode ◀──────────────────────────────────────◀── AspNet*-tabellen
+```
+
+- **React** toont de schermen en roept de API aan. React praat **nooit direct** met de database.
+- **De API** controleert wie je bent en wat je mag, valideert de invoer en leest of schrijft via EF Core.
+- **De database** bewaart projecten, blogposts, gebruikers (wachtwoord alleen gehasht) en rollen.
+- **De cookie** wordt door de API gezet bij het inloggen en door de browser automatisch meegestuurd. React leest of bewaart zelf geen wachtwoorden of tokens.
 
 ## Codestructuur
 
 ```
 erim-kocak-portfolio/
-├── portfolio-backend.slnx       Solution (API + testproject)
-├── portfolio-backend/           De API
-│   ├── Auth/                    Rolnamen (Roles) en policynamen (Policies)
-│   ├── Controllers/             HTTP-afhandeling: Projects, Blogposts, Auth
-│   ├── Services/                Logica en mapping tussen entity en DTO
-│   ├── Data/                    PortfolioDb (IdentityDbContext), DbSeeder, migraties
-│   ├── Models/                  Entities: Project, Blogpost, User
-│   ├── Dtos/                    Request- en response-DTO's (met validatie)
-│   └── Program.cs               DI-registratie, Identity, policies en middleware
-└── Portfolio.Tests/             xUnit-testproject
-    ├── PortfolioApiFactory.cs   Start de API in het geheugen met een aparte testdatabase
-    ├── TestHelpers.cs           Inloggen als Gast/Editor/Admin en testdata
-    ├── ProjectsTests.cs         Tests voor de 5 projectroutes
-    ├── BlogpostsTests.cs        Tests voor de 5 blogpostroutes
-    └── AuthTests.cs             Tests voor registratie en login
+├── portfolio-backend.slnx           Solution (API + testproject)
+├── portfolio-backend/               De API
+│   ├── Auth/                        Rolnamen (Roles) en policynamen (Policies)
+│   ├── Controllers/                 Projects, Blogposts, Auth (register, login, me, logout)
+│   ├── Services/                    Logica + mapping entity ↔ DTO
+│   ├── Data/                        PortfolioDb (IdentityDbContext), DbSeeder, migraties
+│   ├── Models/                      Entities: Project, Blogpost, User
+│   ├── Dtos/                        Request- en response-DTO's (met validatie)
+│   └── Program.cs                   DI, Identity, policies en middleware
+├── Portfolio.Tests/                 xUnit-integratietests
+└── frontend/                        React-app (Vite)
+    ├── index.html                   De ene HTML-pagina; React tekent in <div id="root">
+    ├── vite.config.js               Vite-instellingen + proxy naar de API
+    └── src/
+        ├── main.jsx                 Startpunt: StrictMode, BrowserRouter, AuthProvider, App
+        ├── App.jsx                  Header/navigatie, aanmeldstatus en alle routes
+        ├── index.css                Opmaak (incl. zichtbare focus voor toetsenbord)
+        ├── api/                     ALLE API-aanroepen, gescheiden van de componenten
+        │   ├── client.js            apiRequest(): fetch, cookie meesturen, fouten → ApiError
+        │   ├── projects.js          get/create/update/deleteProject
+        │   ├── blogposts.js         get/create/update/deleteBlogpost
+        │   └── auth.js              register, login, logout, getMe
+        ├── auth/                    Aanmeldstatus voor de hele app (Context)
+        │   ├── AuthContext.js       het gedeelde "kanaal" (createContext)
+        │   ├── AuthProvider.jsx     user, checking, canEdit, login/register/logout
+        │   └── useAuth.js           hook om de aanmeldstatus te lezen
+        ├── components/              Bouwblokken: ProjectCard, BlogpostCard, ProjectForm, BlogpostForm
+        └── pages/                   Pagina's per route (lijst, detail, login, register, 404)
 ```
 
 ---
@@ -41,6 +76,7 @@ erim-kocak-portfolio/
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+- [Node.js](https://nodejs.org/) (LTS) – nodig voor npm en Vite
 - De EF Core-tool:
 
 ```bash
@@ -54,12 +90,12 @@ git clone <repo-url>
 cd erim-kocak-portfolio
 ```
 
-## 2. Gebruikte NuGet-packages
+## 2. Gebruikte packages
 
-Deze packages staan al in de `.csproj`-bestanden. `dotnet restore` (of `dotnet build`) haalt ze automatisch op. Ter info, zo zijn ze toegevoegd:
+### Backend (NuGet)
+Staan al in de `.csproj`-bestanden. `dotnet restore` haalt ze op. Ter info:
 
-**API** (in de map `portfolio-backend`):
-
+**API** (map `portfolio-backend`):
 ```bash
 dotnet add package Microsoft.EntityFrameworkCore.SqlServer --version 10.0.0
 dotnet add package Microsoft.EntityFrameworkCore.Design --version 10.0.0
@@ -67,25 +103,32 @@ dotnet add package Microsoft.AspNetCore.Identity.EntityFrameworkCore --version 1
 dotnet add package Swashbuckle.AspNetCore
 ```
 
-**Testproject** (in de map `Portfolio.Tests`):
-
+**Testproject** (map `Portfolio.Tests`):
 ```bash
-dotnet new xunit -n Portfolio.Tests -f net10.0          # vanuit de repo-map
-dotnet sln portfolio-backend.slnx add Portfolio.Tests/Portfolio.Tests.csproj
-dotnet add reference ../portfolio-backend/portfolio-backend.csproj
 dotnet add package Microsoft.AspNetCore.Mvc.Testing --version 10.0.0
 dotnet add package Microsoft.EntityFrameworkCore.Sqlite --version 10.0.0
 ```
 
-Alles herstellen:
+### Frontend (npm)
+Staan al in `frontend/package.json`. `npm install` haalt ze op. Ter info, zo is de app gemaakt:
 
 ```bash
-dotnet restore
+npm create vite@latest frontend     # template: React + JavaScript
+cd frontend
+npm install                         # react, react-dom, vite, eslint
+npm install react-router            # routes: lijst- en detailpagina's met eigen URL
 ```
+
+| Package | Waarvoor |
+|---|---|
+| `react`, `react-dom` | componenten maken en in de browser tekenen |
+| `react-router` | routes (`/projects/3`), `Link`, `useParams`, `useNavigate` |
+| `vite` | ontwikkelserver (met proxy) en `npm run build` |
+| `eslint` + plugins | code controleren, o.a. regels voor hooks |
 
 ## 3. Database starten (SQL Server in Docker)
 
-Kies zelf een wachtwoord (minimaal 8 tekens met hoofdletter, kleine letter, cijfer en teken). Gebruik **enkele aanhalingstekens**, zodat een `!` geen problemen geeft in zsh.
+Gebruik **enkele aanhalingstekens**, zodat een `!` geen problemen geeft in zsh.
 
 ```bash
 docker run --platform linux/amd64 \
@@ -97,171 +140,217 @@ docker run --platform linux/amd64 \
   -d mcr.microsoft.com/mssql/server:2022-latest
 ```
 
-- `--platform linux/amd64` is nodig op een Mac met Apple-chip (zet in Docker Desktop eventueel *Use Rosetta* aan).
-- `-v sqlserver_data:...` bewaart de data in een volume, zodat die blijft bestaan.
+- `--platform linux/amd64` is nodig op een Mac met Apple-chip.
+- `-v sqlserver_data:...` bewaart de data in een volume.
 
-Controleren of de container draait:
-
-```bash
-docker ps
-```
-
-Later opnieuw starten (na een herstart van de computer):
-
-```bash
-docker start sqlserver
-```
+Later opnieuw starten: `docker start sqlserver` · controleren: `docker ps`
 
 ## 4. Geheimen instellen (user secrets)
 
-Wachtwoorden en de connectionstring staan **niet in de repository**, maar in .NET user secrets (alleen op je eigen computer). Voer uit in de map `portfolio-backend`:
+Wachtwoorden en de connectionstring staan **niet in de repository** en **niet in de frontend**, maar in .NET user secrets (alleen op je eigen computer). In de map `portfolio-backend`:
 
 ```bash
 cd portfolio-backend
-
-# Verbinding met SQL Server (zelfde wachtwoord als bij docker run)
 dotnet user-secrets set "ConnectionStrings:Portfolio" 'Server=localhost,1433;Database=Portfolio;User Id=sa;Password=<JouwSqlWachtwoord>;TrustServerCertificate=True'
-
-# Lokale testgebruikers voor de rollen Editor en Admin (zie stap 7)
 dotnet user-secrets set "Seed:EditorEmail" "editor@portfolio.local"
 dotnet user-secrets set "Seed:EditorPassword" '<EditorWachtwoord>'
 dotnet user-secrets set "Seed:AdminEmail" "admin@portfolio.local"
 dotnet user-secrets set "Seed:AdminPassword" '<AdminWachtwoord>'
-```
-
-Identity-wachtwoorden moeten minimaal 6 tekens hebben, met een hoofdletter, een kleine letter, een cijfer en een speciaal teken.
-
-Controleren:
-
-```bash
 dotnet user-secrets list
 ```
 
-## 5. Migraties toepassen (inclusief Identity)
+Identity-wachtwoorden: minimaal 6 tekens, met hoofdletter, kleine letter, cijfer en speciaal teken.
 
-De database en alle tabellen worden gemaakt met **EF Core-migraties**. Ze staan al in `Data/Migrations` (o.a. `InitialCreate` en `AddIdentity`).
-
-```bash
-cd portfolio-backend
-export ASPNETCORE_ENVIRONMENT=Development   # zodat de user secrets gelezen worden
-dotnet ef database update
-```
-
-Dit maakt de database `Portfolio` met:
-
-- `Projects` en `Blogposts`
-- de Identity-tabellen `AspNetUsers`, `AspNetRoles`, `AspNetUserRoles` (en overige `AspNet*`-tabellen). Wachtwoorden staan alleen gehasht in `AspNetUsers.PasswordHash`.
-
-Zelf een nieuwe migratie maken na een wijziging in de models:
-
-```bash
-dotnet ef migrations add <NaamVanMigratie>
-dotnet ef database update
-```
-
-## 6. Applicatie starten
+## 5. Migraties toepassen
 
 ```bash
 cd portfolio-backend
-dotnet run
+export ASPNETCORE_ENVIRONMENT=Development
+dotnet ef database update
 ```
 
-Swagger UI: http://localhost:5048/swagger
+Dit maakt de database `Portfolio` met `Projects`, `Blogposts` en de Identity-tabellen (`AspNetUsers`, `AspNetRoles`, `AspNetUserRoles`, …).
 
-## 7. Gebruikers en rollen
+## 6. Alles starten (lokaal)
+
+Er draaien **drie onderdelen tegelijk**. Start ze in deze volgorde, de API en de frontend elk in een **eigen terminal**:
+
+| # | Onderdeel | Commando | Adres |
+|---|---|---|---|
+| 1 | Database | `docker start sqlserver` | localhost:1433 |
+| 2 | API | `cd portfolio-backend` → `dotnet run` | http://localhost:5048 (Swagger: `/swagger`) |
+| 3 | Frontend | `cd frontend` → `npm install` (eerste keer) → `npm run dev` | **http://localhost:5173** |
+
+Open daarna **http://localhost:5173**.
+
+> Staat de API uit, dan meldt Vite `http proxy error ... ECONNREFUSED` en toont React *"Ophalen mislukt"*.
+
+## 7. Lokale koppeling: de Vite-proxy
+
+`frontend/vite.config.js`:
+
+```js
+server: {
+  proxy: {
+    "/api": { target: "http://localhost:5048", changeOrigin: true },
+  },
+},
+```
+
+- React roept altijd een **relatief pad** aan, bv. `fetch("/api/projects")`. Er staat **geen API-adres** in de componenten.
+- Vite stuurt elk verzoek dat met `/api` begint door naar de API.
+- Voor de browser komt alles van **dezelfde origin** (`localhost:5173`). Daardoor is er **geen CORS-instelling** nodig en wordt de **cookie** gewoon meegestuurd.
+- De proxy bestaat **alleen tijdens `npm run dev`**. Bij deployment moet dit anders geregeld worden (zie §13).
+
+## 8. Gebruikers, rollen en testaccounts
 
 | Rol | Rechten | Hoe krijg je hem? |
 |---|---|---|
-| **Gast** | alleen lezen (GET) | automatisch bij registratie via `POST /api/auth/register` |
-| **Editor** | lezen + aanmaken, wijzigen, verwijderen | alleen lokaal (seeder of handmatig) |
-| **Admin** | lezen + aanmaken, wijzigen, verwijderen | alleen lokaal (seeder of handmatig) |
+| **Gast** | alleen lezen | automatisch bij registreren (via React `/register` of `POST /api/auth/register`) |
+| **Editor** | lezen + toevoegen, wijzigen, verwijderen | alleen lokaal via de seeder |
+| **Admin** | lezen + toevoegen, wijzigen, verwijderen | alleen lokaal via de seeder |
 
-Publieke registratie geeft **nooit** Editor of Admin. De policy `KanSchrijven` vereist expliciet `Editor` **of** `Admin`.
+- Publieke registratie geeft **nooit** Editor of Admin.
+- `Data/DbSeeder.cs` draait bij `dotnet run` in **Development**: maakt de drie rollen en de Editor- en Admin-gebruiker uit de user secrets (`Seed:*`). Bestaat iets al, dan wordt het overgeslagen. Een **gewijzigd** seed-wachtwoord wordt dus niet toegepast op een bestaande gebruiker.
+- **Testrollen lokaal:** log in React in met de e-mail/wachtwoord uit `dotnet user-secrets list` (Editor of Admin), of registreer een nieuw account voor Gast.
+- Rollen zitten in de cookie: na een rolwijziging **opnieuw inloggen**.
 
-### Gewone gebruiker (Gast) maken
-
-Via Swagger: `POST /api/auth/register` met
-
-```json
-{ "email": "gast@portfolio.local", "password": "<GastWachtwoord>" }
-```
-
-Inloggen: `POST /api/auth/login` met dezelfde gegevens. De API stuurt een authenticatiecookie terug (`Set-Cookie: .AspNetCore.Identity.Application=...`), die de browser bij volgende requests meestuurt.
-
-### Editor en Admin maken (lokaal script)
-
-Bij `dotnet run` in de omgeving **Development** draait `Data/DbSeeder.cs` automatisch. Die:
-
-1. maakt de rollen `Gast`, `Editor` en `Admin` aan als ze nog niet bestaan;
-2. maakt de gebruikers uit de user secrets (`Seed:EditorEmail`, `Seed:AdminEmail`) aan en geeft ze de rol Editor of Admin.
-
-De seeder controleert eerst of iets al bestaat, dus vaker starten geeft geen dubbele gegevens.
-
-### Handmatig een rol toekennen (in de lokale database)
-
-Een bestaande gebruiker Editor maken, bijvoorbeeld in DBeaver:
-
-```sql
-INSERT INTO AspNetUserRoles (UserId, RoleId)
-SELECT u.Id, r.Id
-FROM AspNetUsers u, AspNetRoles r
-WHERE u.NormalizedEmail = 'GAST@PORTFOLIO.LOCAL'
-  AND r.NormalizedName = 'EDITOR';
-```
-
-**Let op:** de rollen zitten in de cookie. Na een rolwijziging moet de gebruiker **opnieuw inloggen**.
-
-## 8. Endpoints en toegang
+## 9. API-endpoints
 
 | Methode | Route | Toegang | Resultaten |
 |---|---|---|---|
-| POST | /api/auth/register | iedereen | 200 · 400 (ongeldig e-mailadres, zwak wachtwoord, bestaat al) |
-| POST | /api/auth/login | iedereen | 200 + cookie · 400 (lege invoer) · 401 (fout wachtwoord) |
-| GET | /api/projects | iedereen | 200 |
-| GET | /api/projects/{id} | iedereen | 200 · 404 |
+| POST | /api/auth/register | iedereen | 200 · 400 (zwak wachtwoord, bestaat al) |
+| POST | /api/auth/login | iedereen | 200 + cookie · 401 (verkeerde gegevens) |
+| GET | /api/auth/me | ingelogd | 200 `{ email, roles }` · 401 |
+| POST | /api/auth/logout | iedereen | 204 (cookie ongeldig) |
+| GET | /api/projects · /api/projects/{id} | iedereen | 200 · 404 |
 | POST | /api/projects | Editor, Admin | 201 · 400 · 401 · 403 |
 | PUT | /api/projects/{id} | Editor, Admin | 204 · 400 · 401 · 403 · 404 |
 | DELETE | /api/projects/{id} | Editor, Admin | 204 · 401 · 403 · 404 |
-| GET | /api/blogposts | iedereen | 200 |
-| GET | /api/blogposts/{id} | iedereen | 200 · 404 |
+| GET | /api/blogposts · /api/blogposts/{id} | iedereen | 200 · 404 |
 | POST | /api/blogposts | Editor, Admin | 201 · 400 · 401 · 403 |
 | PUT | /api/blogposts/{id} | Editor, Admin | 204 · 400 · 401 · 403 · 404 |
 | DELETE | /api/blogposts/{id} | Editor, Admin | 204 · 401 · 403 · 404 |
 
-- **401** = niet ingelogd · **403** = ingelogd, maar geen Editor of Admin.
-- De server dwingt dit af met `[Authorize(Policy = Policies.KanSchrijven)]`.
+**401** = niet ingelogd · **403** = ingelogd, maar geen Editor of Admin. De API dwingt dit zelf af met `[Authorize(Policy = Policies.KanSchrijven)]`. `me` en `logout` zijn voor de frontend toegevoegd: `me` om na verversen de aanmeldstatus op te halen, `logout` om de cookie ongeldig te maken.
 
-## 9. Tests uitvoeren
+## 10. Frontend: werking
 
-Vanuit de repo-map (`erim-kocak-portfolio`):
+### Routes (`App.jsx`)
 
+| URL | Pagina | Wat |
+|---|---|---|
+| `/` | WhoAmIPage | over mij |
+| `/projects` | ProjectsPage | lijst + (Editor/Admin) toevoegen, wijzigen, verwijderen |
+| `/projects/:projectId` | ProjectPage | detail van één project |
+| `/blogposts` | BlogpostsPage | lijst + beheer |
+| `/blogposts/:blogpostId` | BlogpostPage | detail van één blogpost |
+| `/login` · `/register` | LoginPage · RegisterPage | inloggen · account maken (rol Gast) |
+| `*` | NotFoundPage | onbekende route (staat als laatste) |
+
+### Data lezen en schermstatussen
+- Elke pagina haalt data op in `useEffect` via een functie uit `src/api/`.
+- Statussen: **laden** (`role="status"`), **lege lijst**, **fout** (`role="alert"`) en **onbekend id** (404 → *niet gevonden*).
+- **AbortController**: bij snel wisselen van detail (andere `:projectId`) wordt het oude verzoek afgebroken (`controller.abort()` in de cleanup). Zo verschijnt altijd het **juiste** item.
+
+### CRUD vanuit React
+- `ProjectForm` / `BlogpostForm` zijn **één formulier voor nieuw én wijzigen** (`project = null` → nieuw).
+- Het formulier controleert de invoer **vóór** het versturen (verplichte velden, max. lengte, geldige URL). De **API valideert altijd opnieuw** (`[Required]`, `[StringLength]` → 400).
+- Opslaan: nieuw → `POST` (201), bestaand → `PUT` (204). Verwijderen vraagt eerst **bevestiging** (`window.confirm`) → `DELETE` (204).
+- Na elke actie wordt de lijst opnieuw opgehaald (`versie` in de dependency-array) en verschijnt een melding. Na verversen staat alles nog in de database.
+
+### Aanmelden en rollen
+- `AuthProvider` staat om de hele app heen (`main.jsx`) en deelt `user`, `checking`, `canEdit`, `login`, `register`, `logout`.
+- **Na verversen** roept de AuthProvider `GET /api/auth/me` aan. Is de cookie geldig, dan is de gebruiker meteen weer bekend.
+- `canEdit` = rol **Editor of Admin** → alleen dan zijn de knoppen *Nieuw*, *Wijzigen* en *Verwijderen* zichtbaar. Dit is alleen **gemak** voor de gebruiker: de **echte controle** gebeurt in de API.
+
+### 401/403 uitleggen
+`src/api/client.js` zet elke foutstatus om in een `ApiError` met een begrijpelijke tekst:
+
+| Status | Melding in de UI |
+|---|---|
+| 400 | de validatiefouten van de API, of *"De invoer klopt niet."* |
+| 401 | *"Je bent niet ingelogd. Log in om dit te doen."* (bij inloggen: *"E-mail of wachtwoord klopt niet."*) |
+| 403 | *"Je hebt geen rechten voor deze actie. Alleen een Editor of Admin mag dit."* |
+| 404 | *"Niet gevonden."* |
+
+## 11. Schema: van component naar database
+
+### GET – projectenlijst (publiek)
+```
+ProjectsPage (useEffect)
+  → getProjects(signal)              src/api/projects.js
+  → apiRequest("/projects")          src/api/client.js   fetch GET /api/projects, credentials: "include"
+  → Vite-proxy                       /api → localhost:5048
+  → ProjectsController.GetAll        geen [Authorize] → iedereen mag
+  → ProjectService.GetAllAsync       EF Core: SELECT … FROM Projects
+  ← 200 + JSON → setProjects(data) → ProjectCard per project
+```
+
+### Schrijfactie – nieuw project (Editor/Admin)
+```
+ProjectForm (verstuur → controleer) → onSave(gegevens)
+  → ProjectsPage.saveProject → createProject(gegevens)     src/api/projects.js
+  → apiRequest POST /api/projects + JSON + cookie          src/api/client.js
+  → Vite-proxy → API
+  → UseAuthentication()      ① Identity HERKENT de gebruiker uit de cookie
+  → UseAuthorization()       ② ROL wordt gecontroleerd: [Authorize(Policy = KanSchrijven)]
+                                 geen cookie → 401 · rol Gast → 403
+  → [ApiController]-validatie (ProjectRequest) → 400 bij foute invoer
+  → ProjectsController.Create → ProjectService.CreateAsync → INSERT INTO Projects
+  ← 201 Created → versie+1 → lijst opnieuw ophalen + melding "Project opgeslagen."
+```
+
+## 12. Veiligheid
+
+- **Geen wachtwoorden, sleutels of tokens** in de frontendcode, in de repository of in `localStorage`/`sessionStorage`.
+- Wachtwoorden staan alleen **gehasht** in `AspNetUsers`. Seed- en databasewachtwoorden staan in **user secrets**.
+- De Identity-cookie is **HttpOnly**: JavaScript kan hem niet lezen. React stuurt hem alleen mee met `credentials: "include"`.
+- Rollen worden **op de server** gecontroleerd. Knoppen verbergen in React is geen beveiliging.
+
+## 13. Cookie- en CSRF-instellingen: aandachtspunten vóór deployment
+
+Lokaal is alles veilig genoeg, omdat de proxy alles op één origin zet. Bij het online zetten moet hier aandacht voor zijn:
+
+| Punt | Nu (lokaal) | Vóór deployment |
+|---|---|---|
+| **HTTPS** | API draait via `http://localhost:5048` | alleen HTTPS; cookie met `Secure` (`CookieSecurePolicy.Always`), anders kan de cookie onderschept worden |
+| **SameSite** | standaard `Lax`, werkt via de proxy | frontend en API op **hetzelfde domein** houden (bv. reverse proxy `/api`) zodat `Lax`/`Strict` kan. Bij verschillende domeinen is `SameSite=None; Secure` nodig, en dat verhoogt het CSRF-risico |
+| **CSRF** | weinig risico: alleen localhost | de browser stuurt de cookie **automatisch** mee, dus een andere site kan een POST/PUT/DELETE uitlokken. Maatregel: antiforgery-token (ASP.NET `IAntiforgery`, token in header `X-XSRF-TOKEN`) en/of SameSite `Strict`/`Lax` met één domein |
+| **CORS** | niet nodig (proxy) | alleen nodig als frontend en API op een ander domein staan: **alleen** het eigen frontend-domein toestaan met `AllowCredentials()`, nooit `*` |
+| **Proxy** | Vite-proxy (alleen `npm run dev`) | `npm run build` → statische bestanden; de webserver of hosting moet `/api` naar de API sturen |
+| **Cookie-levensduur** | `isPersistent: false` (sessiecookie) | korte geldigheid / sliding expiration bewust kiezen |
+| **Lockout** | `lockoutOnFailure: false` | aanzetten tegen wachtwoord-raden |
+| **Seeder** | draait alleen in Development | in productie geen testaccounts; beheerders apart aanmaken |
+
+## 14. Testen en bouwen
+
+**Backendtests** (vanuit de repo-map, Docker hoeft niet te draaien):
 ```bash
 dotnet test
 ```
+De tests starten de API in het geheugen (`WebApplicationFactory`) met een eigen SQLite-database en testen alle routes, inclusief 401/403/404/400.
 
-- De tests starten de echte API in het geheugen (`WebApplicationFactory`) en sturen echte HTTP-requests.
-- Ze gebruiken een **eigen SQLite-database in het geheugen**, dus de gewone SQL Server-database wordt niet aangeraakt en Docker hoeft niet te draaien.
-- De testgebruikers (Editor en Admin) worden met dezelfde seeder aangemaakt, maar met vaste testgegevens die alleen in de testdatabase bestaan.
-
-Uitgebreidere uitvoer (elke testnaam):
-
+**Frontend controleren en bouwen** (map `frontend`):
 ```bash
-dotnet test --logger "console;verbosity=normal"
+npm run lint     # ESLint: geen uitvoer = geen fouten
+npm run build    # maakt de productieversie in frontend/dist
 ```
 
-Code coverage meten (coverlet zit al in het testproject):
+## 15. Toegankelijkheid
 
-```bash
-dotnet test --collect:"XPlat Code Coverage"
-```
+- Semantische HTML: `header`, `nav` (met `aria-label`), `main`, `section`, `article`, `footer`, lijsten met `ul`/`li`.
+- Elk invoerveld heeft een `<label htmlFor>`. Foute velden krijgen `aria-invalid` en `aria-describedby` naar de foutmelding.
+- Meldingen: `role="status"` (laden, gelukt) en `role="alert"` (fouten), zodat schermlezers ze voorlezen.
+- Alles werkt met het **toetsenbord**: echte `<button>`- en `<Link>`-elementen, en `:focus-visible` laat zien waar je bent.
 
-Het rapport komt in `Portfolio.Tests/TestResults/<id>/coverage.cobertura.xml`.
-
-## 10. Veelvoorkomende fouten
+## 16. Veelvoorkomende fouten
 
 | Fout | Oorzaak | Oplossing |
 |---|---|---|
-| `Connection refused` | SQL Server-container staat uit | `docker start sqlserver` |
-| `Login failed for user 'sa'` | wachtwoord connectionstring ≠ container | user secret opnieuw zetten (stap 4) |
-| Seeder: `Passwords must have...` | seed-wachtwoord te zwak | sterker wachtwoord in user secrets |
+| `ECONNREFUSED` in de Vite-terminal | API draait niet | `dotnet run` in `portfolio-backend` |
+| `npm error ENOENT package.json` | `npm run dev` in de verkeerde map | eerst `cd frontend` |
+| `Connection refused` / databasefout | SQL Server-container staat uit | `docker start sqlserver` |
+| `Login failed for user 'sa'` | wachtwoord connectionstring ≠ container | user secret opnieuw zetten (§4) |
+| Inloggen geeft 401 met juiste seed-gegevens | gebruiker bestond al met een ouder wachtwoord | gebruiker verwijderen en API opnieuw starten (seeder maakt hem opnieuw) |
 | 403 na rol toekennen | oude cookie | opnieuw inloggen |
