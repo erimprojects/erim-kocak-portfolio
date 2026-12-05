@@ -66,4 +66,25 @@ jobs:
           docker build -t $REGISTRY/portfolio-web:${{ github.sha }} ./frontend
           docker push $REGISTRY/portfolio-web:${{ github.sha }}
 
-  # deploy volgt zodra de Container Apps bestaan
+  # ===== Job 3: Azure Container Apps bijwerken naar de nieuwe images =====
+  deploy:
+    needs: publish                         # alleen na een geslaagde publish
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      REGISTRY: erimportfolioacr.azurecr.io
+    steps:
+      - name: Inloggen bij Azure (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: API bijwerken
+        run: az containerapp update --name portfolio-api --resource-group portfolio-rg --image $REGISTRY/portfolio-api:${{ github.sha }}
+
+      - name: Web bijwerken
+        run: az containerapp update --name portfolio-web --resource-group portfolio-rg --image $REGISTRY/portfolio-web:${{ github.sha }}
