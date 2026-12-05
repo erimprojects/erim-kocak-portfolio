@@ -310,6 +310,9 @@ ProjectForm (verstuur → controleer) → onSave(gegevens)
 
 ## 13. Cookie- en CSRF-instellingen: aandachtspunten vóór deployment
 
+> **Toegepast in opdracht 6:** cookies `HttpOnly` + `SameSite=Strict`, online `Secure` (alleen HTTPS); CSRF-bescherming met antiforgery-token (`GET /api/security/csrf` → header `X-CSRF-TOKEN`, gecontroleerd op elke POST/PUT/DELETE); frontend en API achter één HTTPS-adres (Nginx stuurt `/api` door), dus geen CORS nodig. Zie §17–§19.
+
+
 Lokaal is alles veilig genoeg, omdat de proxy alles op één origin zet. Bij het online zetten moet hier aandacht voor zijn:
 
 | Punt | Nu (lokaal) | Vóór deployment |
@@ -354,3 +357,79 @@ npm run build    # maakt de productieversie in frontend/dist
 | `Login failed for user 'sa'` | wachtwoord connectionstring ≠ container | user secret opnieuw zetten (§4) |
 | Inloggen geeft 401 met juiste seed-gegevens | gebruiker bestond al met een ouder wachtwoord | gebruiker verwijderen en API opnieuw starten (seeder maakt hem opnieuw) |
 | 403 na rol toekennen | oude cookie | opnieuw inloggen |
+
+---
+
+# Opdracht 6 – Van lokaal naar live
+
+**Live:** `https://portfolio-web.livelyisland-2b4d2f20.swedencentral.azurecontainerapps.io` · **Workflow:** `.github/workflows/ci-cd.yml`
+
+## 17. Lokaal met Docker Compose
+
+Drie containers, één netwerk, één benoemd volume:
+
+| Service | Image | Poort | Wat |
+|---|---|---|---|
+| `db` | `mcr.microsoft.com/mssql/server:2022-latest` | `127.0.0.1:1434` (alleen voor migraties) | SQL Server, data in volume `portfolio-data` |
+| `api` | eigen build `portfolio-backend/Dockerfile` | intern 8080 | ASP.NET Core API (`Server=db,1433`) |
+| `web` | eigen build `frontend/Dockerfile` | **8080** | Nginx met React-productiebuild, stuurt `/api` door naar `api:8080` |
+
+**Configuratie:** kopieer `.env.example` naar `.env` en vul de waarden in (`SA_PASSWORD`, `SEED_*`). `.env` staat in `.gitignore`.
+
+**Starten (eerste keer):**
+```bash
+cp .env.example .env                 # waarden invullen
+docker compose up -d --wait db       # database starten
+cd portfolio-backend
+dotnet ef database update --connection 'Server=localhost,1434;Database=Portfolio;User Id=sa;Password=<SA_PASSWORD>;TrustServerCertificate=True'
+cd ..
+docker compose up -d --build         # api + web bouwen en starten
+```
+Open **http://localhost:8080**. De seeder (Development) maakt de rollen en de Editor/Admin uit `.env` aan; registreren geeft Gast.
+
+**Volume-test:** `docker compose up -d --force-recreate` vervangt de containers; het volume blijft en de data bestaat nog. `docker compose down -v` verwijdert ook het volume (data weg).
+
+**Dockerfiles (multi-stage):** de API bouwt met de .NET SDK en draait op de ASP.NET-runtime; de frontend bouwt met Node (`npm ci` + `npm run build`) en draait op Nginx (`nginx-unprivileged`). `nginx.conf.template` stuurt `/api` naar `${API_URL}` en levert `index.html` voor onbekende paden, zodat een React-detailpagina na verversen werkt.
+
+## 18. Publiceren op Azure (eenmalig inrichten)
+
+| Onderdeel | Azure-dienst | Naam |
+|---|---|---|
+| map | Resource group (`swedencentral`) | `portfolio-rg` |
+| images | Azure Container Registry (Basic) | `erimportfolioacr` |
+| database | Azure SQL Database (serverless, gratis aanbieding) | server `erimportfolio-sql`, db `Portfolio` |
+| containers | Container Apps Environment + 2 apps | `portfolio-env`, `portfolio-api` (interne ingress), `portfolio-web` (externe ingress, HTTPS) |
+| GitHub-toegang | Managed identity + federated credential (OIDC) | `portfolio-github-id` (rol Contributor op `portfolio-rg`) |
+
+**Database-schema:** eenmalig met EF-migraties vanaf de laptop (firewallregel voor eigen IP):
+```bash
+cd portfolio-backend
+dotnet ef database update --connection 'Server=tcp:erimportfolio-sql.database.windows.net,1433;Database=Portfolio;User ID=portfolioadmin;Password=<SQL_WACHTWOORD>;Encrypt=True;TrustServerCertificate=False;'
+```
+De Azure-database begint met nieuwe testgegevens; gegevens van de laptop worden niet gekopieerd.
+
+**Geheimen:** connectionstring en seed-wachtwoorden staan als **secrets** in de Container App `portfolio-api` (`secretref:`), niet in de image of de repository. GitHub kent alleen `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` (geen wachtwoord: OIDC).
+
+**Testrollen online:** de API draait als `Production` met `Seed__Run=true`, zodat de seeder de rollen en Editor/Admin (uit de secrets) aanmaakt. Nieuwe accounts via registratie krijgen Gast.
+
+**Express-environment:** deze ondersteunt geen Azure Monitor-logs, geen managed identity voor de registry en geen werkende interne verbinding tussen apps. Daarom: de API heeft een **externe** ingress (HTTPS) en Nginx stuurt `/api` naar het publieke API-adres (`API_URL`); de browser praat alleen met de web-app, en de API controleert zelf login, rollen en CSRF. De API draait met `--min-replicas 1`, zodat hij niet in slaap valt. De API leest `X-Forwarded-Proto` (Forwarded Headers-middleware), zodat Secure-cookies werken achter de Azure-ingress. Verder: `--logs-destination none` en ophalen van images met de registry-admin-gegevens (automatisch als secret opgeslagen). Logs bekijken: `az containerapp logs show --name portfolio-api --resource-group portfolio-rg`.
+
+## 19. Opnieuw publiceren (CI/CD)
+
+Eén workflow met drie jobs:
+
+| Job | Wanneer | Wat |
+|---|---|---|
+| `verify` | elke push | `dotnet test` + `npm ci && npm run build` |
+| `publish` | alleen `main`, `needs: verify` | images bouwen en pushen: `erimportfolioacr.azurecr.io/portfolio-api:<commit-sha>` en `portfolio-web:<commit-sha>` |
+| `deploy` | `needs: publish` | `az containerapp update --image ...:<commit-sha>` voor api en web |
+
+Een mislukte `verify` blokkeert publish en deploy. Elke image-tag is de commit-hash, dus elke online versie is naar een commit te herleiden.
+
+**Nieuwe versie publiceren:**
+```bash
+git checkout main
+git merge development
+git push backend main      # start verify → publish → deploy
+```
+Daarna in GitHub → Actions controleren en de live-site openen. Opnieuw inloggen na een publicatie kan nodig zijn.

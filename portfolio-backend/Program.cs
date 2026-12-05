@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Identity; // nodig voor Identity
 using portfolio_backend.Models;      // nodig voor ApplicationUser
 using portfolio_backend.Auth;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.HttpOverrides; // ForwardedHeaders
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -59,8 +60,20 @@ builder.Services.AddSwaggerGen(c =>
     c.SwaggerDoc("v1", new OpenApiInfo { Title = "Portfolio API", Version = "v1" });
 });
 
+// Achter Azure (en Nginx) komt het verzoek als http binnen. Azure zet in X-Forwarded-Proto
+// dat de browser HTTPS gebruikte. Zo weet de API dat het verzoek veilig is (nodig voor Secure-cookies).
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear(); // proxy-adressen in Azure wisselen, dus niet vastleggen
+    options.KnownProxies.Clear();
+});
+
 // ===== APP BOUWEN =====
 var app = builder.Build();
+
+// Als eerste: X-Forwarded-Proto lezen, zodat de rest van de app weet dat het HTTPS was
+app.UseForwardedHeaders();
 
 // Seeder: altijd in Development, en in Azure alleen als Seed:Run=true (bewuste keuze voor testaccounts)
 if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Seed:Run"))// tijdens ontwikkel de test data aanmaken, tijdens production dus echte server zal dit niet werken.
