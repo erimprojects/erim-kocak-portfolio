@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers; // CookieContainerHandler
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -72,6 +73,11 @@ public class PortfolioApiFactory : WebApplicationFactory<Program>
 
         return host;
     }
+
+    // Testclient die net als de browser cookies bewaart én bij schrijfacties het CSRF-token meestuurt.
+    // Volgorde: CsrfHandler (buiten) → CookieContainerHandler (binnen) → test-API
+    public HttpClient CreateCsrfClient() =>
+        CreateDefaultClient(new CsrfHandler(), new CookieContainerHandler());
 
     // Opruimen: verbinding sluiten = test-database weg.
     protected override void Dispose(bool disposing)

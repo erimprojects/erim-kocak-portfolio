@@ -85,7 +85,7 @@ public static class TestHelpers
     // iets met een BESTAAND project doen (GET op id, PUT, DELETE).
     public static async Task<ProjectResponse> MaakProjectAanAsync(PortfolioApiFactory factory)
     {
-        var client = factory.CreateClient();
+        var client = factory.CreateCsrfClient();
         await LoginAlsEditorAsync(client);
 
         var response = await client.PostAsJsonAsync("/api/projects", NieuwProject(UniekeTitel("Bestaand project")));
@@ -97,7 +97,7 @@ public static class TestHelpers
     // Zelfde, maar voor een blogpost.
     public static async Task<BlogpostResponse> MaakBlogpostAanAsync(PortfolioApiFactory factory)
     {
-        var client = factory.CreateClient();
+        var client = factory.CreateCsrfClient();
         await LoginAlsEditorAsync(client);
 
         var response = await client.PostAsJsonAsync("/api/blogposts", NieuwBlogpost(UniekeTitel("Bestaande blog")));

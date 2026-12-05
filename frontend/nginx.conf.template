@@ -1,0 +1,16 @@
+server {
+    listen 8080;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # Taak 1: alles onder /api doorsturen naar de API-container
+    location /api/ {
+        proxy_pass ${API_URL};
+        proxy_ssl_server_name on;   # nodig als API_URL https is (Azure)
+    }
+
+    # Taak 2: bestaat het bestand niet (bv. /projects/3)? Dan index.html → React Router
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

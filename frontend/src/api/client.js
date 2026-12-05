@@ -1,4 +1,6 @@
-// als eerst ga ik teksten geven per statuscode zodat de gebruiker begrijpt wat er mis gaat als er iets misgaat.
+// Alle API-aanroepen lopen via apiRequest(): cookies, fouten en CSRF op één plek.
+
+// Begrijpelijke tekst per statuscode
 const meldingen = {
   400: "De invoer klopt niet.",
   401: "Je bent niet ingelogd. Log in om dit te doen.",
@@ -6,55 +8,57 @@ const meldingen = {
   404: "Niet gevonden.",
 };
 
-// hier gaan we overerfen van error ingebouwde error klasse van javascript. zodat we error met statuscode kunnen geven.
-export class ApiError extends Error{
-    constructor(status, message){
-        super(message)
-        this.status = status;
-    }
+// Eigen fout met statuscode, zodat een pagina kan kiezen wat te tonen
+export class ApiError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
 }
 
-//hier gaan we ervoor zorgen dat de foutdetails van api antwoord worden gelezen.
-async function leesFoutdetails(response){
-    try{ // hierbij trycatch aangezien er statuscodes zijn waarbij geen api geen json stuurt bv bij 401 of 403. trycatch regelt dat de functie dan niet crasht.
-        const data = await response.json();
-        // identity (register) stuurt lijst met teksten terug.
-        if (Array.isArray(data)) return data.join(" ");
-        // [apicontroller]- validatie stuurt erros
-        if (data.errors) return Object.values(data.errors).flat().join(" ");
-    } catch{
-        // hier catch die dus 401,403 maar hoeft niks gebeuren dus geen code ervoor
-    }
-    return null; // geen lijst of errors of en wel json gekregen.
+// Leest de uitleg uit een foutantwoord (als er JSON is)
+async function leesFoutdetails(response) {
+  try {
+    const data = await response.json();
+    if (Array.isArray(data)) return data.join(" ");                          // Identity (registreren)
+    if (data.errors) return Object.values(data.errors).flat().join(" ");    // validatie
+  } catch {
+    // geen JSON (bv. bij 401/403)
+  }
+  return null;
 }
 
-// nu bouw ik de functie die de verzoeken doet.
-// path   = bv. "/projects" of "/projects/3"
-// method = GET, POST, PUT of DELETE (standaard GET)
-// body   = de data die je meestuurt (bij POST/PUT)
-// signal = om een verzoek af te breken (komt in Fase 4)
+// CSRF-token ophalen. De API zet hierbij ook de antiforgery-cookie.
+// Elke schrijfactie opnieuw, want na inloggen hoort er een nieuw token bij.
+async function haalCsrfToken() {
+  const response = await fetch("/api/security/csrf", { credentials: "include", cache: "no-store" });
+  if (!response.ok) throw new ApiError(response.status, "Beveiligingstoken ophalen mislukt.");
+  const data = await response.json();
+  return data.token;
+}
 
-export async function apiRequest(path, {method = "GET", body, signal} = {}) {
-    const response = await fetch(`/api${path}`, {
-    method, 
+export async function apiRequest(path, { method = "GET", body, signal } = {}) {
+  const headers = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // POST/PUT/DELETE: token meesturen (naam = HeaderName in Program.cs)
+  if (method !== "GET") headers["X-CSRF-TOKEN"] = await haalCsrfToken();
+
+  const response = await fetch(`/api${path}`, {
+    method,
     signal,
-    credentials: "include", // stuurt de inlog cookie mee
-    // alleen als er een body is zeg tegen de api dat het een json is. ook checken of body eris zo ja korte ifelse met ? zo ja contentype.. anders lege header oor : {}.
-    headers: body !== undefined ? { "Content-Type": "application/json" } : {}, 
-    // object in json tekst 
+    credentials: "include", // inlog- en antiforgery-cookie meesturen
+    headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
+  });
 
-    if(!response.ok){
-        const details = await leesFoutdetails(response);
-        const tekst = details ?? meldingen[response.status] ?? "Er ging iets mis.";// ?? zorgt ervoor dat die meldinge[response.status] pakt en als bij undefined of null de rechter waarde dus "er ging iets mis".
-        throw new ApiError(response.status, tekst);
-    }
+  if (!response.ok) {
+    const details = await leesFoutdetails(response);
+    const tekst = details ?? meldingen[response.status] ?? "Er ging iets mis.";
+    throw new ApiError(response.status, tekst);
+  }
 
-    // 204 bij put of delete dus, geen data 
-    if(response.status === 204) return null;
+  if (response.status === 204) return null; // geen inhoud (PUT/DELETE/logout)
 
-  // Anders: lees de tekst. Leeg (bv. bij login)? Geef null. Anders JSON → object.
   const tekst = await response.text();
-  return tekst ? JSON.parse(tekst) : null;
+  return tekst ? JSON.parse(tekst) : null;   // leeg (bv. login) → null
 }

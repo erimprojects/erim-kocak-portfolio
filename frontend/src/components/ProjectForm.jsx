@@ -96,7 +96,7 @@ export default function ProjectForm({ project, onSave, onCancel, busy }) { // pr
       {fouten.datum && <p id="datum-fout" role="alert">{fouten.datum}</p>}
 
       <button type="submit" disabled={busy}>{busy ? "Opslaan..." : "Opslaan"}</button>   {/*is busy true dus aan het opslaan dan kan je niet nog een keer klikken. */}
-       type="button": anders verstuurt deze knop OOK het formulier 
+      {/* type="button": anders verstuurt deze knop OOK het formulier */}
       <button type="button" onClick={onCancel} disabled={busy}>Annuleren</button>
     </form>
   );

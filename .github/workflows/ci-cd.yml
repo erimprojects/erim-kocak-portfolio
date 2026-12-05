@@ -1,0 +1,35 @@
+name: Portfolio CI en CD
+
+# Wanneer start de workflow?
+on:
+  push:                 # bij elke push (alle branches)
+  workflow_dispatch:    # handmatig via de knop "Run workflow" in GitHub
+
+jobs:
+  # ===== Job 1: controleren (tests + React-build) =====
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Code ophalen
+        uses: actions/checkout@v4
+
+      - name: .NET 10 installeren
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Backendtests
+        run: dotnet test portfolio-backend.slnx -c Release
+
+      - name: Node 22 installeren
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: React-productiebuild
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+  # publish en deploy volgen zodra Azure is ingericht

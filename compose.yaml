@@ -1,0 +1,48 @@
+# Start frontend (web), API en database samen: docker compose up -d --build
+# Waarden als ${SA_PASSWORD} komen uit het lokale .env-bestand (staat niet in Git).
+
+services:
+  # ===== Database: bestaande SQL Server-image + benoemd volume =====
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: linux/amd64            # nodig op een Mac met Apple-chip
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SA_PASSWORD:?Vul SA_PASSWORD in .env in}
+    volumes:
+      - portfolio-data:/var/opt/mssql  # databasebestanden buiten de container
+    ports:
+      - "127.0.0.1:1434:1433"         # alleen voor migraties vanaf je laptop
+    healthcheck:                       # klaar = "SELECT 1" lukt
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q \"SELECT 1\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  # ===== API: eigen image uit portfolio-backend/Dockerfile =====
+  api:
+    build: ./portfolio-backend
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development  # seeder draait, cookie mag over http (lokaal)
+      ConnectionStrings__Portfolio: "Server=db,1433;Database=Portfolio;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True"
+      Seed__EditorEmail: ${SEED_EDITOR_EMAIL}
+      Seed__EditorPassword: ${SEED_EDITOR_PASSWORD}
+      Seed__AdminEmail: ${SEED_ADMIN_EMAIL}
+      Seed__AdminPassword: ${SEED_ADMIN_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy     # pas starten als de database gezond is
+
+  # ===== Web: Nginx met de React-productiebuild =====
+  web:
+    build: ./frontend
+    environment:
+      API_URL: http://api:8080         # Nginx stuurt /api hierheen
+    ports:
+      - "8080:8080"                    # de enige poort voor de browser
+    depends_on:
+      - api
+
+volumes:
+  portfolio-data:

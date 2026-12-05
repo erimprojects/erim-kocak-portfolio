@@ -50,7 +50,7 @@ public class AuthTests : IClassFixture<PortfolioApiFactory>
     public async Task Register_GeldigeGegevens_Geeft200EnRolGast()
     {
         // Arrange
-        var client = _factory.CreateClient();
+        var client = _factory.CreateCsrfClient();
         var email = $"nieuw-{Guid.NewGuid():N}@test.local";
 
         // Act
@@ -75,7 +75,7 @@ public class AuthTests : IClassFixture<PortfolioApiFactory>
     public async Task Register_MetRolAdminInBody_KrijgtTochAlleenGast()
     {
         // Arrange: een kwaadwillende client stuurt zelf "rol": "Admin" mee.
-        var client = _factory.CreateClient();
+        var client = _factory.CreateCsrfClient();
         var email = $"hacker-{Guid.NewGuid():N}@test.local";
         var body = new { email, password = PortfolioApiFactory.Wachtwoord, rol = Roles.Admin };
 
@@ -93,7 +93,7 @@ public class AuthTests : IClassFixture<PortfolioApiFactory>
     public async Task Register_BestaandEmail_Geeft400()
     {
         // Arrange: de Editor bestaat al (aangemaakt door de seeder).
-        var client = _factory.CreateClient();
+        var client = _factory.CreateCsrfClient();
 
         // Act
         var response = await client.PostAsJsonAsync(RegisterUrl,
@@ -107,7 +107,7 @@ public class AuthTests : IClassFixture<PortfolioApiFactory>
     public async Task Register_ZwakWachtwoord_Geeft400EnMaaktGeenGebruiker()
     {
         // Arrange: "abc" voldoet niet aan de wachtwoordregels van Identity.
-        var client = _factory.CreateClient();
+        var client = _factory.CreateCsrfClient();
         var email = $"zwak-{Guid.NewGuid():N}@test.local";
 
         // Act
@@ -124,7 +124,7 @@ public class AuthTests : IClassFixture<PortfolioApiFactory>
     public async Task Register_OngeldigEmail_Geeft400()
     {
         // Arrange: [EmailAddress] in RegisterRequest keurt dit af.
-        var client = _factory.CreateClient();
+        var client = _factory.CreateCsrfClient();
 
         // Act
         var response = await client.PostAsJsonAsync(RegisterUrl,
@@ -141,9 +141,9 @@ public class AuthTests : IClassFixture<PortfolioApiFactory>
     [Fact]
     public async Task Login_JuisteGegevens_Geeft200EnZetAuthCookie()
     {
-        // Arrange: HandleCookies = false, zodat de client de cookie niet "opeet"
-        // en we de Set-Cookie-header zelf kunnen bekijken.
-        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        // Arrange: de cookie-handler bewaart de cookie, maar laat de Set-Cookie-header staan,
+        // dus we kunnen hem gewoon bekijken.
+        var client = _factory.CreateCsrfClient();
 
         // Act
         var response = await client.PostAsJsonAsync(LoginUrl,
@@ -159,7 +159,7 @@ public class AuthTests : IClassFixture<PortfolioApiFactory>
     public async Task Login_FoutWachtwoord_Geeft401EnGeenCookie()
     {
         // Arrange
-        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        var client = _factory.CreateCsrfClient();
 
         // Act
         var response = await client.PostAsJsonAsync(LoginUrl,
@@ -174,7 +174,7 @@ public class AuthTests : IClassFixture<PortfolioApiFactory>
     public async Task Login_OnbekendeGebruiker_Geeft401()
     {
         // Arrange
-        var client = _factory.CreateClient();
+        var client = _factory.CreateCsrfClient();
 
         // Act
         var response = await client.PostAsJsonAsync(LoginUrl,
@@ -188,7 +188,7 @@ public class AuthTests : IClassFixture<PortfolioApiFactory>
     public async Task Login_LegeInvoer_Geeft400()
     {
         // Arrange: [Required] in LoginRequest keurt lege velden af.
-        var client = _factory.CreateClient();
+        var client = _factory.CreateCsrfClient();
 
         // Act
         var response = await client.PostAsJsonAsync(LoginUrl,

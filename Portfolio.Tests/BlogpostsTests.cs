@@ -28,7 +28,7 @@ public class BlogpostsTests : IClassFixture<PortfolioApiFactory>
     {
         // Arrange: er staat een blogpost in de database, client is niet ingelogd.
         var bestaand = await TestHelpers.MaakBlogpostAanAsync(_factory);
-        var client = _factory.CreateClient();
+        var client = _factory.CreateCsrfClient();
 
         // Act
         var response = await client.GetAsync(Url);
@@ -45,7 +45,7 @@ public class BlogpostsTests : IClassFixture<PortfolioApiFactory>
     {
         // Arrange
         var bestaand = await TestHelpers.MaakBlogpostAanAsync(_factory);
-        var client = _factory.CreateClient();
+        var client = _factory.CreateCsrfClient();
 
         // Act
         var response = await client.GetAsync($"{Url}/{bestaand.Id}");
@@ -60,7 +60,7 @@ public class BlogpostsTests : IClassFixture<PortfolioApiFactory>
     public async Task GetById_OnbekendId_Geeft404()
     {
         // Arrange
-        var client = _factory.CreateClient();
+        var client = _factory.CreateCsrfClient();
 
         // Act
         var response = await client.GetAsync($"{Url}/999999");
@@ -80,7 +80,7 @@ public class BlogpostsTests : IClassFixture<PortfolioApiFactory>
     public async Task Post_AlsEditorOfAdmin_Geeft201EnSlaatBlogpostOp(string rol)
     {
         // Arrange
-        var client = _factory.CreateClient();
+        var client = _factory.CreateCsrfClient();
         await TestHelpers.LoginAlsRolAsync(client, rol);
         var nieuw = TestHelpers.NieuwBlogpost(TestHelpers.UniekeTitel("Nieuwe blog"));
 
@@ -107,7 +107,7 @@ public class BlogpostsTests : IClassFixture<PortfolioApiFactory>
     public async Task Post_ZonderLogin_Geeft401EnSlaatNietsOp()
     {
         // Arrange: niet ingelogd.
-        var client = _factory.CreateClient();
+        var client = _factory.CreateCsrfClient();
         var nieuw = TestHelpers.NieuwBlogpost(TestHelpers.UniekeTitel("Geweigerde blog"));
 
         // Act
@@ -123,7 +123,7 @@ public class BlogpostsTests : IClassFixture<PortfolioApiFactory>
     public async Task Post_AlsGast_Geeft403EnSlaatNietsOp()
     {
         // Arrange: ingelogd, maar alleen met de rol Gast.
-        var client = _factory.CreateClient();
+        var client = _factory.CreateCsrfClient();
         await TestHelpers.LoginAlsGastAsync(client);
         var nieuw = TestHelpers.NieuwBlogpost(TestHelpers.UniekeTitel("Geweigerde blog"));
 
@@ -144,7 +144,7 @@ public class BlogpostsTests : IClassFixture<PortfolioApiFactory>
     public async Task Post_OngeldigeInvoer_Geeft400(string titel, string inhoud)
     {
         // Arrange
-        var client = _factory.CreateClient();
+        var client = _factory.CreateCsrfClient();
         await TestHelpers.LoginAlsEditorAsync(client);
         var ongeldig = TestHelpers.NieuwBlogpost(titel, inhoud);
 
@@ -166,7 +166,7 @@ public class BlogpostsTests : IClassFixture<PortfolioApiFactory>
     {
         // Arrange
         var bestaand = await TestHelpers.MaakBlogpostAanAsync(_factory);
-        var client = _factory.CreateClient();
+        var client = _factory.CreateCsrfClient();
         await TestHelpers.LoginAlsRolAsync(client, rol);
         var wijziging = TestHelpers.NieuwBlogpost(TestHelpers.UniekeTitel("Gewijzigde blog"));
 
@@ -184,7 +184,7 @@ public class BlogpostsTests : IClassFixture<PortfolioApiFactory>
     {
         // Arrange
         var bestaand = await TestHelpers.MaakBlogpostAanAsync(_factory);
-        var client = _factory.CreateClient();
+        var client = _factory.CreateCsrfClient();
 
         // Act
         var response = await client.PutAsJsonAsync($"{Url}/{bestaand.Id}", TestHelpers.NieuwBlogpost("Mag niet"));
@@ -200,7 +200,7 @@ public class BlogpostsTests : IClassFixture<PortfolioApiFactory>
     {
         // Arrange
         var bestaand = await TestHelpers.MaakBlogpostAanAsync(_factory);
-        var client = _factory.CreateClient();
+        var client = _factory.CreateCsrfClient();
         await TestHelpers.LoginAlsGastAsync(client);
 
         // Act
@@ -216,7 +216,7 @@ public class BlogpostsTests : IClassFixture<PortfolioApiFactory>
     public async Task Put_OnbekendId_Geeft404()
     {
         // Arrange
-        var client = _factory.CreateClient();
+        var client = _factory.CreateCsrfClient();
         await TestHelpers.LoginAlsEditorAsync(client);
 
         // Act
@@ -231,7 +231,7 @@ public class BlogpostsTests : IClassFixture<PortfolioApiFactory>
     {
         // Arrange
         var bestaand = await TestHelpers.MaakBlogpostAanAsync(_factory);
-        var client = _factory.CreateClient();
+        var client = _factory.CreateCsrfClient();
         await TestHelpers.LoginAlsEditorAsync(client);
 
         // Act: lege titel.
@@ -254,7 +254,7 @@ public class BlogpostsTests : IClassFixture<PortfolioApiFactory>
     {
         // Arrange
         var bestaand = await TestHelpers.MaakBlogpostAanAsync(_factory);
-        var client = _factory.CreateClient();
+        var client = _factory.CreateCsrfClient();
         await TestHelpers.LoginAlsRolAsync(client, rol);
 
         // Act
@@ -271,7 +271,7 @@ public class BlogpostsTests : IClassFixture<PortfolioApiFactory>
     {
         // Arrange
         var bestaand = await TestHelpers.MaakBlogpostAanAsync(_factory);
-        var client = _factory.CreateClient();
+        var client = _factory.CreateCsrfClient();
 
         // Act
         var response = await client.DeleteAsync($"{Url}/{bestaand.Id}");
@@ -287,7 +287,7 @@ public class BlogpostsTests : IClassFixture<PortfolioApiFactory>
     {
         // Arrange
         var bestaand = await TestHelpers.MaakBlogpostAanAsync(_factory);
-        var client = _factory.CreateClient();
+        var client = _factory.CreateCsrfClient();
         await TestHelpers.LoginAlsGastAsync(client);
 
         // Act
@@ -303,7 +303,7 @@ public class BlogpostsTests : IClassFixture<PortfolioApiFactory>
     public async Task Delete_OnbekendId_Geeft404()
     {
         // Arrange
-        var client = _factory.CreateClient();
+        var client = _factory.CreateCsrfClient();
         await TestHelpers.LoginAlsEditorAsync(client);
 
         // Act

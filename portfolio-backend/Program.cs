@@ -5,14 +5,27 @@ using portfolio_backend.Services;    // de services en hun interfaces
 using Microsoft.AspNetCore.Identity; // nodig voor Identity
 using portfolio_backend.Models;      // nodig voor ApplicationUser
 using portfolio_backend.Auth;
+using Microsoft.AspNetCore.Mvc;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // ===== SERVICES REGISTREREN (vóór Build) =====
 
-// Controllers aanzetten
-builder.Services.AddControllers();
+// Controllers aanzetten + csrf token op alle schrijven de request(post,delete,put) get niet, get mag iedereen.
+builder.Services.AddControllersWithViews(options => options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
 
+// lokaal http mag een cookie zonder https, online azute alleen via https
+var cookieSecure = builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing")
+    ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always; // bij sameasrequest is bij https afkomst en always binnen http
+
+// antiforgery; react stuurt het token mee in deze header.
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "X-CSRF-TOKEN";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SecurePolicy = cookieSecure;
+});
 // Database: EF Core met SQL Server
 // De connectionstring komt uit de user secrets (ConnectionStrings:Portfolio)
 // AddDbContext registreert PortfolioDb als Scoped (één per request)
@@ -27,6 +40,14 @@ builder.Services.AddIdentityApiEndpoints<User>()
     .AddRoles<IdentityRole>() // rollen aanzetten die ik heb gemaakt + RoleManger vanuit de identity package
     .AddEntityFrameworkStores<PortfolioDb>(); // gebruikers en rollen opslaan in de database via ef core
 
+    
+// De inlogcookie van Identity veilig instellen
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Cookie.HttpOnly = true;               // JavaScript kan hem niet lezen
+    options.Cookie.SameSite = SameSiteMode.Strict; // niet meesturen vanaf andere sites
+    options.Cookie.SecurePolicy = cookieSecure;    // online alleen via HTTPS
+});
 // autorisatie: policies registreren. Kanschrijven policy word de require role editor en of admin.
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Policies.KanSchrijven, policy => 
