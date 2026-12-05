@@ -62,7 +62,8 @@ builder.Services.AddSwaggerGen(c =>
 // ===== APP BOUWEN =====
 var app = builder.Build();
 
-if (app.Environment.IsDevelopment())// tijdens ontwikkel de test data aanmaken, tijdens production dus echte server zal dit niet werken.
+// Seeder: altijd in Development, en in Azure alleen als Seed:Run=true (bewuste keuze voor testaccounts)
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Seed:Run"))// tijdens ontwikkel de test data aanmaken, tijdens production dus echte server zal dit niet werken.
 {
     await DbSeeder.SeedAsync(app.Services, app.Configuration); 
     // await omdat de dbseeder async is, wachten tot seed geladen is en dan start de app.

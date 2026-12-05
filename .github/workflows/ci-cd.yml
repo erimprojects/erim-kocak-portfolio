@@ -11,10 +11,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Code ophalen
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: .NET 10 installeren
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
 
@@ -22,7 +22,7 @@ jobs:
         run: dotnet test portfolio-backend.slnx -c Release
 
       - name: Node 22 installeren
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
 
@@ -32,4 +32,38 @@ jobs:
           npm ci
           npm run build
 
-  # publish en deploy volgen zodra Azure is ingericht
+  # ===== Job 2: images bouwen en naar de registry (alleen vanaf main) =====
+  publish:
+    needs: verify                          # verify rood? dan wordt er niet gepubliceerd
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write                      # OIDC-token aanvragen (inloggen zonder wachtwoord)
+      contents: read
+    env:
+      REGISTRY: erimportfolioacr.azurecr.io
+    steps:
+      - name: Code ophalen
+        uses: actions/checkout@v7
+
+      - name: Inloggen bij Azure (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Inloggen bij de registry
+        run: az acr login --name erimportfolioacr
+
+      - name: API-image bouwen en pushen
+        run: |
+          docker build -t $REGISTRY/portfolio-api:${{ github.sha }} ./portfolio-backend
+          docker push $REGISTRY/portfolio-api:${{ github.sha }}
+
+      - name: Web-image bouwen en pushen
+        run: |
+          docker build -t $REGISTRY/portfolio-web:${{ github.sha }} ./frontend
+          docker push $REGISTRY/portfolio-web:${{ github.sha }}
+
+  # deploy volgt zodra de Container Apps bestaan
