@@ -64,7 +64,7 @@ export default function App(){
       </Routes>
     </main>
 
-      <footer>© 2026 Erim Kocak</footer>
+      <footer>© 2026 Erim Kocak · Gepubliceerd op Azure via GitHub Actions</footer>
     </>
   );
 }
